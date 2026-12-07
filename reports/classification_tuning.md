@@ -1,41 +1,114 @@
-# Cancellation Classifier Tuning
+# Cancellation Classification: Tuning, Selection and Test Results
 
-All results below are from the validation set. The test set was not used.
-Tuning used 3-fold cross-validation, F1-score, and 6 sampled settings per model.
-The RBF SVM used a stratified subset of 5,000 training rows.
+Run: `python src/tune_classification.py`
 
-| Model | Best CV F1 | Validation accuracy | Validation ROC-AUC | Cancellation precision | Cancellation recall | Cancellation F1 |
-|---|---:|---:|---:|---:|---:|---:|
-| Logistic Regression | 0.6832 | 0.7684 | 0.8202 | 0.80 | 0.59 | 0.68 |
-| Random Forest | 0.7117 | 0.7759 | 0.8529 | 0.77 | 0.67 | 0.72 |
-| RBF SVM | 0.6775 | 0.7591 | 0.8200 | 0.76 | 0.63 | 0.69 |
+## Protocol
 
-## Best settings found
+- Split from `preprocessing.py`: about 70% train, 15% validation, 15% test, random seed 42.
+- Preprocessing is inside each model pipeline, so it is fitted on training data only.
+- Tuning: randomized search, 6 settings per model, 3-fold stratified grouped cross-validation, scored by F1 of the canceled class.
+- The RBF SVM is trained on a stratified subset of 5,000 rows, in both versions, because of its training cost.
+- **Selection rule:** highest validation F1. The model is chosen before the test set is scored, and nothing is changed after seeing test results.
 
-- Logistic Regression: class_weight=balanced, C=10.0
-- Random Forest: n_estimators=100, min_samples_leaf=5, max_depth=20, class_weight=balanced_subsample
-- RBF SVM: gamma=scale, class_weight=balanced, C=10.0
+## Search spaces and best settings
 
-## Confusion matrices
+| Model | Search space | Best settings |
+|---|---|---|
+| Logistic Regression | C: 0.1, 1, 10; class_weight: None, balanced | C=10, class_weight=balanced |
+| Random Forest | n_estimators: 100, 200; max_depth: None, 20; min_samples_leaf: 1, 5; class_weight: None, balanced_subsample | n_estimators=100, max_depth=20, min_samples_leaf=5, class_weight=balanced_subsample |
+| RBF SVM | C: 0.1, 1, 10; gamma: scale, auto; class_weight: None, balanced | C=10, gamma=scale, class_weight=balanced |
 
-Rows are actual classes; columns are predicted classes.
+The tuned SVM is wrapped in `CalibratedClassifierCV` so it can output probabilities.
 
-- Logistic Regression: [[6259, 730], [2062, 3003]]
-- Random Forest: [[5953, 1036], [1665, 3400]]
-- RBF SVM: [[5969, 1020], [1884, 3181]]
+## Cross-validation and training time
 
-## Current comparison
+Training time is one fit of the final settings and depends on the computer.
 
-Random Forest has the highest validation F1-score and ROC-AUC among these tuned models.
-This is a validation-based result; final selection and test evaluation are still to come.
+| Model | Version | CV F1 | Training seconds |
+|---|---|---:|---:|
+| Logistic Regression | baseline | 0.6531 | 0.78 |
+| Logistic Regression | tuned | 0.6832 | 0.56 |
+| Random Forest | baseline | 0.6960 | 0.97 |
+| Random Forest | tuned | 0.7117 | 0.98 |
+| RBF SVM | baseline | 0.6356 | 0.57 |
+| RBF SVM | tuned | 0.6775 | 2.20 |
 
+## Validation results
+
+| Model | Version | Accuracy | Precision | Recall | F1 | ROC-AUC | PR-AUC |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Logistic Regression | baseline | 0.7724 | 0.9209 | 0.5013 | 0.6492 | 0.8199 | 0.8201 |
+| Logistic Regression | tuned | 0.7684 | 0.8044 | 0.5929 | 0.6827 | 0.8202 | 0.8202 |
+| Random Forest | baseline | 0.7679 | 0.7600 | 0.6541 | 0.7031 | 0.8311 | 0.8249 |
+| **Random Forest** | **tuned** | **0.7759** | **0.7665** | **0.6713** | **0.7157** | **0.8529** | **0.8462** |
+| RBF SVM | baseline | 0.7748 | 0.9788 | 0.4744 | 0.6391 | 0.8146 | 0.8245 |
+| RBF SVM | tuned | 0.7591 | 0.7572 | 0.6280 | 0.6866 | 0.8200 | 0.8163 |
+
+## Final test results
+
+| Model | Version | Accuracy | Precision | Recall | F1 | ROC-AUC | PR-AUC |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Logistic Regression | baseline | 0.7615 | 0.9090 | 0.4271 | 0.5812 | 0.7964 | 0.7768 |
+| Logistic Regression | tuned | 0.7577 | 0.7659 | 0.5392 | 0.6329 | 0.7959 | 0.7762 |
+| Random Forest | baseline | 0.7596 | 0.7287 | 0.6045 | 0.6608 | 0.8066 | 0.7850 |
+| **Random Forest** | **tuned** | **0.7659** | **0.7337** | **0.6208** | **0.6726** | **0.8296** | **0.8057** |
+| RBF SVM | baseline | 0.7561 | 0.9568 | 0.3878 | 0.5519 | 0.7830 | 0.7694 |
+| RBF SVM | tuned | 0.7383 | 0.6950 | 0.5781 | 0.6312 | 0.7843 | 0.7574 |
+
+Confusion matrix counts for every model are in `outputs/classification/model_comparison.csv`.
+
+![Confusion matrices on the test set](../outputs/classification/confusion_matrices.png)
+
+![ROC curves on the test set](../outputs/classification/roc_curves.png)
+
+## Interpretation
+
+- **Selected model: tuned Random Forest.** It has the highest validation F1 (0.7157), ROC-AUC and PR-AUC.
+- Tuning raised F1 for all three models, mainly by raising recall. Balanced class weights trade some precision for catching more cancellations, so accuracy fell for Logistic Regression and the SVM.
+- Test scores are lower than validation scores (F1 0.67 against 0.72). The test split has fewer cancellations (38.7%, against 42.3% in training), which is one likely reason.
+
+## Real-time prediction
+
+`python src/classification.py predict` asks for one booking and uses the saved model `artifacts/classification_model.joblib` without retraining. A graphical interface can call `load_model()` once and then `predict_booking(booking, saved)` from `src/classification.py`.
 
 ## Cancellation leakage audit
 
 **Prediction point:** when a new booking is first made.
 
-The model predicts `IsCanceled`. The features come from `features.py` and describe information expected to be available at booking time, including arrival details, lead time, guest counts, room type reserved, deposit type, and prior guest booking history.
+### Inputs used
 
-The feature builder does not include `IsCanceled` as an input. It also excludes fields that may reflect events after the booking is made, including `BookingChanges`, `AssignedRoomType`, `DaysInWaitingList`, `ReservationStatus`, and `ReservationStatusDate`. These could reveal later changes or outcomes and are not appropriate for a prediction made at booking time.
+| Inputs | Why available at that point |
+|---|---|
+| LeadTime, ArrivalDateYear, ArrivalDateMonth, ArrivalDateWeekNumber, ArrivalDateDayOfMonth | Known from the requested arrival date and the booking date |
+| StaysInWeekendNights, StaysInWeekNights, Adults, Children, Babies | Part of the booking request |
+| Meal, ReservedRoomType | Chosen when booking |
+| MarketSegment, DistributionChannel, CustomerType | Describe how the booking was made (CustomerType may be revised later) |
+| IsRepeatedGuest, PreviousCancellations, PreviousBookingsNotCanceled | Guest history from before this booking |
+| DepositType | Deposit arrangement; see the check below |
+| TotalNights, TotalGuests | Sums of the inputs above |
 
-This audit depends on the stated prediction point. If the prediction is made later in the booking lifecycle, the team must review the allowed features again.
+### Inputs excluded
+
+| Inputs | Reason |
+|---|---|
+| ReservationStatus, ReservationStatusDate | Record the outcome itself |
+| AssignedRoomType, BookingChanges, DaysInWaitingList | Set or changed after the booking is made |
+| RequiredCarParkingSpaces, TotalOfSpecialRequests | Can change after the booking is made |
+| Country | Often corrected at check-in, so it can reveal that the guest arrived |
+| ADR | Final rate can change with the stay; it is also the regression target |
+| Agent, Company | Identifiers with many values; Company is mostly missing |
+
+### DepositType check
+
+99.8% of "Non Refund" bookings in the data were canceled, which is unusual. The value may reflect payments recorded after the booking was made. The selected model was therefore also trained without it:
+
+| Inputs | Validation F1 | Validation recall | Validation ROC-AUC |
+|---|---:|---:|---:|
+| With DepositType | 0.7157 | 0.6713 | 0.8529 |
+| Without DepositType | 0.6912 | 0.6436 | 0.8301 |
+
+The model still works without it, with a small loss. It is kept, as the deposit arrangement is normally agreed when booking, but this is a known risk.
+
+### Known limitation
+
+The train/validation/test split groups rows that are identical in all columns. Rows with identical model inputs that differ in an excluded column can still fall on both sides, which may make the scores optimistic. Cross-validation during tuning groups rows by model inputs and does not have this issue.

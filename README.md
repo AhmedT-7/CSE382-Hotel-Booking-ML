@@ -49,8 +49,9 @@ Run all commands from the project root.
 | Feature sets | `python src/features.py` | Task-specific feature lists |
 | Preprocessing | `python src/preprocessing.py` | Train/validation/test shapes |
 | Regression | `python src/regression.py` | ADR model results; models saved to `artifacts/` |
-| Classification baseline | `python src/classification.py` | Cancellation model results |
-| Classification tuning | `python src/tune_classification.py` | Tuned cancellation results (several minutes) |
+| Classification baseline | `python src/classification.py` | Untuned cancellation model results |
+| Classification tuning | `python src/tune_classification.py` | Baseline vs tuned and test results in `outputs/classification/`; best model saved to `artifacts/` |
+| Cancellation prediction | `python src/classification.py predict` | Predicts one booking with the saved model (run tuning first) |
 | Clustering | `python src/clustering.py` | K-Means metrics, profile and PCA plot in `outputs/clustering/` |
 | PCA / LDA | `python src/dimensionality_reduction.py` | Results in `outputs/dimensionality_reduction/` |
 
