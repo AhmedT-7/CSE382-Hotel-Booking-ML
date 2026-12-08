@@ -1,0 +1,172 @@
+{
+  "protocol": {
+    "bookings": 79163,
+    "encoded_features": 32,
+    "evaluation_sample_size": 5000,
+    "random_state": 42,
+    "selection_metric": "silhouette (maximise)",
+    "constraints": {
+      "min_clusters": 3,
+      "min_cluster_share": 0.05,
+      "min_stability_ari": 0.9
+    },
+    "stability": "mean ARI over 10 refits on resampled data"
+  },
+  "input_features": [
+    "LeadTime",
+    "StaysInWeekendNights",
+    "StaysInWeekNights",
+    "Adults",
+    "Children",
+    "Babies",
+    "IsRepeatedGuest",
+    "PreviousCancellations",
+    "PreviousBookingsNotCanceled",
+    "MarketSegment",
+    "DistributionChannel",
+    "CustomerType",
+    "DepositType",
+    "Meal"
+  ],
+  "model_features": [
+    "LeadTime",
+    "StaysInWeekendNights",
+    "StaysInWeekNights",
+    "Adults",
+    "IsRepeatedGuest",
+    "HasKids",
+    "HasPreviousCancellation",
+    "HasPreviousBooking",
+    "MarketSegment",
+    "DistributionChannel",
+    "CustomerType",
+    "DepositType",
+    "Meal"
+  ],
+  "excluded_features": {
+    "IsCanceled": "final outcome of the booking; used only to describe clusters after fitting",
+    "ReservationStatus": "final outcome of the booking",
+    "ReservationStatusDate": "recorded after the outcome",
+    "ADR": "regression target and settled price; used only to describe clusters after fitting",
+    "AssignedRoomType": "known only at check-in",
+    "BookingChanges": "accumulates after the booking is made",
+    "DaysInWaitingList": "accumulates after the booking is made",
+    "TotalOfSpecialRequests": "can change after the booking is made",
+    "RequiredCarParkingSpaces": "can change after the booking is made",
+    "Country": "often confirmed at check-in; 166 levels would dominate distances",
+    "Agent": "anonymised ID with over 200 levels",
+    "Company": "anonymised ID, about 95% missing",
+    "ArrivalDateYear": "calendar position, not booking behaviour",
+    "ArrivalDateMonth": "calendar position, not booking behaviour",
+    "ArrivalDateWeekNumber": "calendar position, not booking behaviour",
+    "ArrivalDateDayOfMonth": "calendar position, not booking behaviour",
+    "ReservedRoomType": "anonymised room codes that cannot be interpreted"
+  },
+  "baselines": {
+    "kmeans": {
+      "n_clusters": 4
+    },
+    "agglomerative": {
+      "n_clusters": 4
+    },
+    "gmm": {
+      "n_components": 4
+    }
+  },
+  "search_spaces": {
+    "kmeans": {
+      "n_clusters": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "init": [
+        "k-means++",
+        "random"
+      ],
+      "n_init": [
+        1,
+        10
+      ]
+    },
+    "agglomerative": {
+      "n_clusters": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "linkage/metric": [
+        "ward/euclidean",
+        "average/euclidean",
+        "average/manhattan",
+        "average/cosine",
+        "complete/euclidean",
+        "complete/manhattan",
+        "complete/cosine",
+        "single/euclidean",
+        "single/manhattan",
+        "single/cosine"
+      ]
+    },
+    "gmm": {
+      "n_components": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "covariance_type": [
+        "full",
+        "tied",
+        "diag",
+        "spherical"
+      ]
+    }
+  },
+  "best_configurations": {
+    "kmeans": {
+      "n_clusters": 8,
+      "init": "k-means++",
+      "n_init": 10
+    },
+    "agglomerative": {
+      "n_clusters": 3,
+      "linkage": "average",
+      "metric": "cosine"
+    },
+    "gmm": {
+      "n_components": 3,
+      "covariance_type": "spherical"
+    }
+  },
+  "final_model": {
+    "algorithm": "kmeans",
+    "params": {
+      "n_clusters": 8,
+      "init": "k-means++",
+      "n_init": 10
+    },
+    "full_data_metrics": {
+      "silhouette_20k_sample": 0.18636037184696105,
+      "davies_bouldin_full": 1.6599011627557712,
+      "calinski_harabasz_full": 11233.988634654967
+    }
+  }
+}
