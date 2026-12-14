@@ -1,3 +1,17 @@
+# Milestone 2 integration | Member 6
+
+This working copy combines main df9a40d with the shared preprocessing from b227538, clustering from e05596f and EDA validation from 4b09e85. This branch adds the Member 6 experiments, CLI and results. The historical README below documents the original repository.
+
+From this directory, use Python 3.10+ and run:
+
+~~~powershell
+python -m pip install -r requirements.txt
+python main.py compare
+python main.py train
+python main.py predict example_booking.json
+~~~
+
+Run train once after cloning to generate the fitted pipelines locally. Edit the sample JSON to try another booking. Use analyze, clustering or tuning to inspect the corresponding team results. The evaluate command reproduces the final frozen test evaluation; compare displays the recorded scores for the demo. The Member 6 report is reports/member6_milestone2.md. The predict command demonstrates the two selected Member 6 pipelines. The team's other model scripts remain available below.
 # CSE382 Hotel Booking ML
 
 End-to-end machine learning project for CSE382 using the City Hotel (H2) Booking Demand dataset: EDA and cleaning, ADR regression, cancellation classification, booking segmentation with clustering, and PCA/LDA experiments.
