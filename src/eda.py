@@ -9,6 +9,12 @@ data_path = project_dir / "data" / "H2.csv"
 
 # Load dataset
 df = pd.read_csv(data_path)
+output_dir = project_dir / "outputs" / "eda"
+output_dir.mkdir(parents=True, exist_ok=True)
+plot_names = [
+    "adr_distribution.png", "cancellation_distribution.png",
+    "lead_time_distribution.png", "lead_time_vs_cancellation.png",
+]
 
 print("===== HOTEL BOOKING DATASET =====")
 
@@ -46,10 +52,13 @@ print(df.columns.tolist())
 
 # Summary statistics for categorical columns
 print("\n9. Categorical Summary:")
-print(df.describe(include=["object", "str"]))
+print(df.describe(include=["object", "string"]))
 
 # Missing values analysis
-missing = df.isnull().sum()
+# Whitespace-padded NULL values are not recognized automatically by read_csv.
+missing = df.isna().sum()
+for column in ["Agent", "Company"]:
+    missing[column] += df[column].astype("string").str.strip().eq("NULL").sum()
 
 missing_percentage = (missing / len(df)) * 100
 
@@ -123,6 +132,7 @@ for column in columns:
     print(f"\n{column}:")
     print(f"Minimum: {df[column].min():.2f}")
     print(f"Maximum: {df[column].max():.2f}")
+    print(f"Skewness: {df[column].skew():.2f}")
     print(f"Mean: {mean:.2f}")
     print(f"Median: {median:.2f}")
     print(f"Q1: {Q1:.2f}")
@@ -136,12 +146,13 @@ plt.figure(figsize=(10, 5))
 
 plt.hist(df.loc[df["ADR"].between(0, 300), "ADR"], bins=50)
 
-plt.title("Distribution of Average Daily Rate")
+plt.title("Distribution of Average Daily Rate (0–300; zoomed)")
 plt.xlabel("ADR")
 plt.ylabel("Number of Bookings")
 
 plt.tight_layout()
-plt.show()
+plt.savefig(output_dir / plot_names.pop(0), dpi=150)
+plt.close()
 
 # Booking Cancellation Distribution
 cancellation_counts = df["IsCanceled"].value_counts().sort_index()
@@ -158,7 +169,8 @@ plt.xlabel("Booking Status")
 plt.ylabel("Number of Bookings")
 
 plt.tight_layout()
-plt.show()
+plt.savefig(output_dir / plot_names.pop(0), dpi=150)
+plt.close()
 
 print("\nCancellation Percentages:")
 print(df["IsCanceled"].value_counts(normalize=True) * 100)
@@ -173,7 +185,8 @@ plt.xlabel("Lead Time (Days)")
 plt.ylabel("Number of Bookings")
 
 plt.tight_layout()
-plt.show()
+plt.savefig(output_dir / plot_names.pop(0), dpi=150)
+plt.close()
 
 # Lead Time vs Cancellation
 
@@ -189,7 +202,8 @@ plt.xlabel("Booking Status")
 plt.ylabel("Lead Time (Days)")
 
 plt.tight_layout()
-plt.show()
+plt.savefig(output_dir / plot_names.pop(0), dpi=150)
+plt.close()
 print("\nLead Time by Cancellation Status:")
 
 for status in [0, 1]:
@@ -205,7 +219,7 @@ for status in [0, 1]:
 print("\nUnique Values in Each Column:")
 
 categorical_columns = df.select_dtypes(
-    include=["object", "str"]
+    include=["object", "string"]
 ).columns
 
 for column in categorical_columns:
