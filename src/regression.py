@@ -78,6 +78,7 @@ def main():
         metrics_base, fitted_base = evaluate_model(
             config["model"], X_train, y_train, X_val, y_val, X_test, y_test
         )
+        joblib.dump(fitted_base, artifacts_dir / f"reg_{name.lower().replace(' ', '_')}_baseline.pkl")
         results.append({
             "Model": f"{name} (Baseline)",
             **metrics_base
