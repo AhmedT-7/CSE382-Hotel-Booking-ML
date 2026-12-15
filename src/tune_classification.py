@@ -36,15 +36,27 @@ from sklearn.model_selection import (
 from sklearn.pipeline import Pipeline
 from sklearn.svm import SVC
 
-from classification import (
-    MODEL_PATH,
-    PROJECT_DIR,
-    baseline_models,
-    get_scores,
-    load_splits,
-    training_data,
-)
-from preprocessing import build_preprocessor
+# Works both as `python src/tune_classification.py` and as a package import.
+try:
+    from .classification import (
+        MODEL_PATH,
+        PROJECT_DIR,
+        baseline_models,
+        get_scores,
+        load_splits,
+        training_data,
+    )
+    from .preprocessing import build_preprocessor
+except ImportError:
+    from classification import (
+        MODEL_PATH,
+        PROJECT_DIR,
+        baseline_models,
+        get_scores,
+        load_splits,
+        training_data,
+    )
+    from preprocessing import build_preprocessor
 
 
 OUTPUT_DIR = PROJECT_DIR / "outputs" / "classification"

@@ -22,9 +22,13 @@ from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.svm import SVC
 
-from cleaning import clean_data
-from features import make_features
-from preprocessing import prepare_supervised_data
+# Works both as `python src/classification.py` and as `import src.classification`.
+try:
+    from .features import make_input_features
+    from .preprocessing import prepare_supervised_data
+except ImportError:
+    from features import make_input_features
+    from preprocessing import prepare_supervised_data
 
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
@@ -55,8 +59,9 @@ EXAMPLE_BOOKING = {
 
 
 def load_splits():
+    """The team's shared split. It cleans the data itself, so pass raw rows."""
     df = pd.read_csv(PROJECT_DIR / "data" / "H2.csv")
-    return prepare_supervised_data(clean_data(df), "classification")
+    return prepare_supervised_data(df, "classification")
 
 
 def training_data(name, splits):
@@ -139,10 +144,17 @@ def allowed_values(model):
 def predict_booking(booking, saved=None):
     """Predict one booking. `booking` has the same keys as EXAMPLE_BOOKING.
 
-    A GUI can call load_model() once and pass the result as `saved`.
+    Extra keys (for example Country) are ignored, and text padded with spaces
+    is accepted, so a raw row from H2.csv works. A GUI can call load_model()
+    once and pass the result as `saved`.
     """
     saved = saved or load_model()
     model = saved["model"]
+
+    booking = {
+        key: value.strip() if isinstance(value, str) else value
+        for key, value in booking.items()
+    }
 
     # An unknown category would be silently ignored, so reject it here.
     for column, values in allowed_values(model).items():
@@ -153,9 +165,8 @@ def predict_booking(booking, saved=None):
         if isinstance(value, (int, float)) and value < 0:
             raise ValueError(f"{column} cannot be negative")
 
-    row = pd.DataFrame([booking])
-    row["IsCanceled"] = 0  # placeholder, not used as an input
-    X, _ = make_features(row, "classification")
+    # The team's feature builder for bookings that have no target column.
+    X = make_input_features(pd.DataFrame([booking]), "classification")
 
     probability = None
     if hasattr(model, "predict_proba"):
