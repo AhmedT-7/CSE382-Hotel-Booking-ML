@@ -67,6 +67,23 @@ Confusion matrix counts for every model are in `outputs/classification/model_com
 - Tuning raised F1 for all three models, mainly by raising recall. Balanced class weights trade some precision for catching more cancellations, so accuracy fell for Logistic Regression and the SVM.
 - Test scores are lower than validation scores (F1 0.67 against 0.72). The test split has fewer cancellations (38.7%, against 42.3% in training), which is one likely reason.
 
+## Most important inputs
+
+Permutation importance on the validation set: each input is shuffled in turn and the drop in F1 of the selected model is measured (3 repeats). Results are in `outputs/classification/feature_importance.csv`.
+
+| Input | F1 drop |
+|---|---:|
+| DepositType | 0.199 |
+| PreviousCancellations | 0.047 |
+| MarketSegment | 0.041 |
+| LeadTime | 0.031 |
+| CustomerType | 0.026 |
+| Meal | 0.018 |
+
+![Most important inputs](../outputs/classification/feature_importance.png)
+
+`DepositType` is by far the most important input, so its leakage check below matters.
+
 ## Comparison with the PCA and LDA experiments
 
 Member 6 compared Logistic Regression on original, PCA and LDA features on the same split (`reports/member6_milestone2.md`). Its original-feature validation scores equal the Logistic Regression baseline above (accuracy 0.7724, F1 0.6492, ROC-AUC 0.8199), which confirms both used the same data and split.
@@ -85,7 +102,7 @@ Dimensionality reduction did not beat the tuned Random Forest, so the Random For
 
 ## Cancellation leakage audit
 
-**Prediction point:** when a new booking is first made.
+**Prediction point:** when a new booking is first made (assumed). The dataset article (António, Almeida and Nunes, 2019, Table 1 and text) says the values were taken as of the day before arrival, and some fields are derived from other tables. "Booking time" is therefore an assumption, which the checks below test.
 
 ### Inputs used
 
@@ -112,14 +129,14 @@ Dimensionality reduction did not beat the tuned Random Forest, so the Random For
 
 ### DepositType check
 
-99.8% of "Non Refund" bookings in the data were canceled, which is unusual. The value may reflect payments recorded after the booking was made. The selected model was therefore also trained without it:
+99.8% of "Non Refund" bookings in the data were canceled, which is unusual. According to the dataset article, `DepositType` is not a booking-form field: it is calculated from the payments recorded before the booking's arrival or cancellation date. So it may reflect payments made after the booking, and it is the most important input of the model (see above). The selected model was therefore also trained without it:
 
 | Inputs | Validation F1 | Validation recall | Validation ROC-AUC |
 |---|---:|---:|---:|
 | With DepositType | 0.7157 | 0.6713 | 0.8529 |
 | Without DepositType | 0.6912 | 0.6436 | 0.8301 |
 
-The model still works without it, with a small loss. It is kept, as the deposit arrangement is normally agreed when booking, but this is a known risk.
+The model still works without it, with a small loss (F1 down by 0.025). It is kept in the shared feature list for consistency with the other tasks, because a hotel normally knows the deposit terms when a booking is made, but this is a known risk and the without-DepositType scores are the conservative figures. The article also says guest details such as nationality are often learned only at check-in and that booking attributes can change later, which supports excluding `Country`, `AssignedRoomType` and `BookingChanges`.
 
 This agrees with the shared audit in `reports/preprocessing_leakage_audit.md`: the same features, `Country` and `ADR` excluded for cancellation, and no extra log feature for lead time.
 
@@ -127,4 +144,4 @@ This agrees with the shared audit in `reports/preprocessing_leakage_audit.md`: t
 
 H2 is a historical extract, not an event log, so it cannot be verified that every kept field still holds its value from the moment of booking. Deposit type, room type and party size can be amended later. The `DepositType` check above is the test for this.
 
-The train/validation/test split groups rows that are identical in all columns. Rows with identical model inputs that differ in an excluded column can still fall on both sides, which may make the scores optimistic. Cross-validation during tuning groups rows by model inputs and does not have this issue.
+The train/validation/test split groups rows that are identical in all columns. Rows with identical model inputs that differ in an excluded column can still fall on both sides. This was measured: 19.2% of validation rows (2,313) and 20.0% of test rows (2,274) have the same model inputs as some training row, and the training copies agree with the row's label only about 60% of the time. These rows are not easier: on the test set the selected model scores F1 0.587 and ROC-AUC 0.775 on them, against F1 0.685 and ROC-AUC 0.834 on rows whose inputs never appear in training. The overlap therefore does not make the reported scores look better. Cross-validation during tuning groups rows by model inputs and does not have this issue.
