@@ -4,9 +4,9 @@ Run: `python src/tune_classification.py`
 
 ## Protocol
 
-- Split from `preprocessing.py`: about 70% train, 15% validation, 15% test, random seed 42.
+- Split: the team's shared split from `preprocessing.py`, about 70% train, 15% validation, 15% test, seed 42, with identical cleaned rows kept together. It gives 55,920 training, 12,054 validation and 11,356 test bookings, the same test rows every team member uses. The split was not changed.
 - Preprocessing is inside each model pipeline, so it is fitted on training data only.
-- Tuning: randomized search, 6 settings per model, 3-fold stratified grouped cross-validation, scored by F1 of the canceled class.
+- Tuning: randomized search, 6 settings per model, 3-fold stratified grouped cross-validation, scored by F1 of the canceled class. Folds group rows by their model inputs, which is stricter than the shared `groups_train` (identical full rows): bookings with identical inputs never fall in both the fitting and the checking part of a fold.
 - The RBF SVM is trained on a stratified subset of 5,000 rows, in both versions, because of its training cost.
 - **Selection rule:** highest validation F1. The model is chosen before the test set is scored, and nothing is changed after seeing test results.
 
@@ -67,9 +67,21 @@ Confusion matrix counts for every model are in `outputs/classification/model_com
 - Tuning raised F1 for all three models, mainly by raising recall. Balanced class weights trade some precision for catching more cancellations, so accuracy fell for Logistic Regression and the SVM.
 - Test scores are lower than validation scores (F1 0.67 against 0.72). The test split has fewer cancellations (38.7%, against 42.3% in training), which is one likely reason.
 
+## Comparison with the PCA and LDA experiments
+
+Member 6 compared Logistic Regression on original, PCA and LDA features on the same split (`reports/member6_milestone2.md`). Its original-feature validation scores equal the Logistic Regression baseline above (accuracy 0.7724, F1 0.6492, ROC-AUC 0.8199), which confirms both used the same data and split.
+
+| Classifier | Test F1 | Test ROC-AUC |
+|---|---:|---:|
+| Logistic Regression + LDA (Member 6) | 0.6053 | 0.7899 |
+| Logistic Regression baseline | 0.5812 | 0.7964 |
+| Random Forest, tuned (selected here) | 0.6726 | 0.8296 |
+
+Dimensionality reduction did not beat the tuned Random Forest, so the Random Forest is the stronger candidate for deployment.
+
 ## Real-time prediction
 
-`python src/classification.py predict` asks for one booking and uses the saved model `artifacts/classification_model.joblib` without retraining. A graphical interface can call `load_model()` once and then `predict_booking(booking, saved)` from `src/classification.py`.
+`python src/classification.py predict` asks for one booking and uses the saved model `artifacts/classification_model.joblib` without retraining. A graphical interface or `main.py` can import it (`from src.classification import load_model, predict_booking`), call `load_model()` once and then `predict_booking(booking, saved)`. The booking can be a dictionary like `example_booking.json`: extra fields such as `Country` are ignored and text padded with spaces is accepted. It returns `canceled`, `probability` and the model name.
 
 ## Cancellation leakage audit
 
@@ -109,6 +121,10 @@ Confusion matrix counts for every model are in `outputs/classification/model_com
 
 The model still works without it, with a small loss. It is kept, as the deposit arrangement is normally agreed when booking, but this is a known risk.
 
-### Known limitation
+This agrees with the shared audit in `reports/preprocessing_leakage_audit.md`: the same features, `Country` and `ADR` excluded for cancellation, and no extra log feature for lead time.
+
+### Known limitations
+
+H2 is a historical extract, not an event log, so it cannot be verified that every kept field still holds its value from the moment of booking. Deposit type, room type and party size can be amended later. The `DepositType` check above is the test for this.
 
 The train/validation/test split groups rows that are identical in all columns. Rows with identical model inputs that differ in an excluded column can still fall on both sides, which may make the scores optimistic. Cross-validation during tuning groups rows by model inputs and does not have this issue.
