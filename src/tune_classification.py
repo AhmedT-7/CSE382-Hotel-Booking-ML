@@ -17,6 +17,7 @@ import pandas as pd
 from sklearn.base import clone
 from sklearn.calibration import CalibratedClassifierCV
 from sklearn.ensemble import RandomForestClassifier
+from sklearn.inspection import permutation_importance
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
     accuracy_score,
@@ -242,6 +243,30 @@ def save_figures(table, models, splits):
     plt.close(fig)
 
 
+def save_feature_importance(model, splits):
+    """How much validation F1 drops when one input is shuffled."""
+    result = permutation_importance(
+        model, splits["X_val"], splits["y_val"],
+        scoring="f1", n_repeats=3, random_state=42,
+    )
+    table = pd.DataFrame({
+        "feature": splits["X_val"].columns,
+        "f1_drop": result.importances_mean,
+        "f1_drop_std": result.importances_std,
+    }).sort_values("f1_drop", ascending=False)
+    table.to_csv(OUTPUT_DIR / "feature_importance.csv", index=False)
+
+    top = table.head(10).iloc[::-1]
+    fig, ax = plt.subplots(figsize=(8, 5))
+    ax.barh(top["feature"], top["f1_drop"], xerr=top["f1_drop_std"])
+    ax.set_xlabel("Drop in validation F1 when the input is shuffled")
+    ax.set_title("Most important inputs (selected model)")
+    fig.tight_layout()
+    fig.savefig(OUTPUT_DIR / "feature_importance.png", dpi=150)
+    plt.close(fig)
+    return table
+
+
 def main():
     splits, preprocessor = load_splits()
     rows, models = train_all(splits, preprocessor)
@@ -262,6 +287,7 @@ def main():
     check.to_csv(OUTPUT_DIR / "deposit_type_check.csv", index=False)
 
     save_figures(table, models, splits)
+    importance = save_feature_importance(models[best], splits)
 
     MODEL_PATH.parent.mkdir(exist_ok=True)
     joblib.dump(
@@ -285,6 +311,9 @@ def main():
     print("\n===== DepositType check (validation) =====")
     print(check[["inputs", "val_f1", "val_recall", "val_roc_auc"]]
           .round(4).to_string(index=False))
+
+    print("\n===== most important inputs (validation F1 drop) =====")
+    print(importance.head(8).round(4).to_string(index=False))
 
     print(f"\nSelected by validation F1: {best_name} ({best_version})")
     print("Saved model:", MODEL_PATH)
