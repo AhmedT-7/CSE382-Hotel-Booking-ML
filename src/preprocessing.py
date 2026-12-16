@@ -52,7 +52,8 @@ def split_data(X, y, groups):
         "X_test": X.iloc[test_idx].copy(),
         "y_train": y.iloc[train_idx].copy(),
         "y_val": y.iloc[val_idx].copy(),
-        "y_test": y.iloc[test_idx].copy()
+        "y_test": y.iloc[test_idx].copy(),
+        "groups_train": groups.iloc[train_idx].copy()
     }
 
 

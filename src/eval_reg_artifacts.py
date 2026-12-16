@@ -41,13 +41,13 @@ def main():
     project_dir = Path(__file__).resolve().parent.parent
     artifacts_dir = project_dir / "artifacts"
 
-    df = clean_data(pd.read_csv(project_dir / "data" / "H2.csv"), max_adr=1000)
+    df = clean_data(pd.read_csv(project_dir / "data" / "H2.csv"))
     splits, _ = prepare_supervised_data(df, "regression")
 
-    preprocessor = joblib.load(artifacts_dir / "regression_preprocessor.pkl")
-    X_val = preprocessor.transform(splits["X_val"])
-    X_test = preprocessor.transform(splits["X_test"])
-    y_val, y_test = splits["y_val"], splits["y_test"]
+    keep_val = splits["y_val"] < 1000
+    keep_test = splits["y_test"] < 1000
+    X_val, y_val = splits["X_val"][keep_val], splits["y_val"][keep_val]
+    X_test, y_test = splits["X_test"][keep_test], splits["y_test"][keep_test]
 
     if args.final:
         model = joblib.load(artifacts_dir / args.final)

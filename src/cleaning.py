@@ -3,7 +3,7 @@ from pathlib import Path
 import pandas as pd
 
 
-def clean_data(df, remove_zero_guests=False, max_adr=None):
+def clean_data(df, remove_zero_guests=False):
     # Create a copy to protect original data
     cleaned_df = df.copy()
 
@@ -37,11 +37,6 @@ def clean_data(df, remove_zero_guests=False, max_adr=None):
     # Optionally remove zero-guest bookings
     if remove_zero_guests:
         cleaned_df = cleaned_df.loc[~zero_guests].copy()
-
-    if max_adr is not None:
-        cleaned_df = cleaned_df.loc[
-            (cleaned_df["ADR"] >= 0) & (cleaned_df["ADR"] < max_adr)
-        ].copy()
 
     return cleaned_df
 

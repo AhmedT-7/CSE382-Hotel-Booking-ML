@@ -1,6 +1,7 @@
 from pathlib import Path
 import pandas as pd
 import numpy as np
+import warnings
 import joblib
 
 from sklearn.linear_model import LinearRegression
@@ -8,12 +9,16 @@ from sklearn.tree import DecisionTreeRegressor
 from sklearn.ensemble import RandomForestRegressor
 from sklearn.model_selection import GridSearchCV
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
+from sklearn.base import clone
+from sklearn.pipeline import Pipeline
+from sklearn.model_selection import GroupKFold
 from xgboost import XGBRegressor
 from lightgbm import LGBMRegressor
 
 from cleaning import clean_data
 from preprocessing import prepare_supervised_data
 
+warnings.filterwarnings("ignore", message="X does not have valid feature names")
 
 def evaluate_model(model, X_train, y_train, X_val, y_val, X_test, y_test):
     model.fit(X_train, y_train)
@@ -31,18 +36,25 @@ def main():
     
     print("Loading and cleaning dataset for Regression task...")
     df = pd.read_csv(dataset_path)
-    df = clean_data(df, max_adr=1000)
+    df = clean_data(df)
     
     print("Preparing features and supervised splits...")
     splits, preprocessor = prepare_supervised_data(df, "regression")
+    for part in ["train", "val", "test"]:
+        keep = splits[f"y_{part}"] < 1000
+        splits[f"X_{part}"] = splits[f"X_{part}"][keep]
+        splits[f"y_{part}"] = splits[f"y_{part}"][keep]
+        if part == "train":
+            splits["groups_train"] = np.asarray(splits["groups_train"])[keep.to_numpy()]
 
-    X_train = preprocessor.fit_transform(splits["X_train"])
-    X_val = preprocessor.transform(splits["X_val"])
-    X_test = preprocessor.transform(splits["X_test"])
+    X_train = splits["X_train"]
+    X_val = splits["X_val"]
+    X_test = splits["X_test"]
     
     y_train = splits["y_train"]
     y_val = splits["y_val"]
     y_test = splits["y_test"]
+    groups_train = splits["groups_train"]
     print(y_val.std(), y_test.std())
     results = []
     
@@ -90,9 +102,14 @@ def main():
         print(f"\n---------------------------------------------")
         print(f"Evaluating: {name}")
         print(f"---------------------------------------------")
+
+        pipe = Pipeline([
+            ("prep", clone(preprocessor)),
+            ("model", clone(config["model"])),
+        ])
         
         metrics_base, fitted_base = evaluate_model(
-            config["model"], X_train, y_train, X_val, y_val, X_test, y_test
+            pipe, X_train, y_train, X_val, y_val, X_test, y_test
         )
         joblib.dump(fitted_base, artifacts_dir / f"reg_{name.lower().replace(' ', '_')}_baseline.pkl")
         results.append({
@@ -103,13 +120,13 @@ def main():
         
         if config["params"]:
             grid_search = GridSearchCV(
-                estimator=config["model"],
-                param_grid=config["params"],
+                estimator=pipe,
+                param_grid={f"model__{k}": v for k, v in config["params"].items()},
                 scoring="neg_root_mean_squared_error",
-                cv=3,
+                cv=GroupKFold(n_splits=3),
                 n_jobs=1
             )
-            grid_search.fit(X_train, y_train)
+            grid_search.fit(X_train, y_train, groups=groups_train)
             best_model = grid_search.best_estimator_
             
             metrics_tuned, _ = evaluate_model(
@@ -134,8 +151,7 @@ def main():
     print("========================================================")
     print(results_df.to_string(index=False))
     
-    joblib.dump(preprocessor, artifacts_dir / "regression_preprocessor.pkl")
-    print("\n[SUCCESS] Preprocessor and model artifacts successfully saved to /artifacts/")
+    print("\n[SUCCESS] Model artifacts successfully saved to /artifacts/")
 
 
 if __name__ == "__main__":
