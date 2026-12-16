@@ -40,11 +40,13 @@ class PreprocessingTests(unittest.TestCase):
         classification = make_input_features(self.df, "classification")
         self.assertIn("Country", regression.columns)
         self.assertNotIn("Country", classification.columns)
+        self.assertIn("DepositType", regression.columns)
+        self.assertNotIn("DepositType", classification.columns)
         self.assertNotIn("ADR", classification.columns)
         self.assertNotIn("IsCanceled", regression.columns)
         self.assertNotIn("LogLeadTime", regression.columns)
         self.assertNotIn("LogLeadTime", classification.columns)
-        self.assertEqual(set(regression.columns) - set(classification.columns), {"Country"})
+        self.assertEqual(set(regression.columns) - set(classification.columns), {"Country", "DepositType"})
 
     def test_saved_inference_and_reduction(self):
         for task, model, reduction in (

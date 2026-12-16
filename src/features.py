@@ -16,7 +16,10 @@ COMMON_FEATURES = [
     "DepositType", "CustomerType"
 ]
 REGRESSION_FEATURES = COMMON_FEATURES + ["Country"]
-CLASSIFICATION_FEATURES = COMMON_FEATURES
+# Keep DepositType for regression; exclude it from cancellation prediction.
+CLASSIFICATION_FEATURES = [
+    col for col in COMMON_FEATURES if col != "DepositType"
+]
 
 FEATURES = {"regression": REGRESSION_FEATURES, "classification": CLASSIFICATION_FEATURES}
 TARGETS = {"regression": "ADR", "classification": "IsCanceled"}
