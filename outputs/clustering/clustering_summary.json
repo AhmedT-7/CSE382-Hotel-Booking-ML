@@ -1,7 +1,7 @@
 {
   "protocol": {
     "bookings": 79163,
-    "encoded_features": 32,
+    "encoded_features": 29,
     "evaluation_sample_size": 5000,
     "random_state": 42,
     "selection_metric": "silhouette (maximise)",
@@ -25,7 +25,6 @@
     "MarketSegment",
     "DistributionChannel",
     "CustomerType",
-    "DepositType",
     "Meal"
   ],
   "model_features": [
@@ -40,7 +39,6 @@
     "MarketSegment",
     "DistributionChannel",
     "CustomerType",
-    "DepositType",
     "Meal"
   ],
   "excluded_features": {
@@ -60,7 +58,8 @@
     "ArrivalDateMonth": "calendar position, not booking behaviour",
     "ArrivalDateWeekNumber": "calendar position, not booking behaviour",
     "ArrivalDateDayOfMonth": "calendar position, not booking behaviour",
-    "ReservedRoomType": "anonymised room codes that cannot be interpreted"
+    "ReservedRoomType": "anonymised room codes that cannot be interpreted",
+    "DepositType": "calculated from payments recorded up to arrival or cancellation, not known at booking"
   },
   "baselines": {
     "kmeans": {
@@ -142,7 +141,7 @@
   },
   "best_configurations": {
     "kmeans": {
-      "n_clusters": 8,
+      "n_clusters": 6,
       "init": "k-means++",
       "n_init": 10
     },
@@ -152,41 +151,41 @@
       "metric": "cosine"
     },
     "gmm": {
-      "n_components": 3,
+      "n_components": 5,
       "covariance_type": "spherical"
     }
   },
   "final_model": {
     "algorithm": "kmeans",
     "params": {
-      "n_clusters": 8,
+      "n_clusters": 6,
       "init": "k-means++",
       "n_init": 10
     },
     "full_data_metrics": {
-      "silhouette_20k_sample": 0.18636037184696105,
-      "davies_bouldin_full": 1.6599011627557712,
-      "calinski_harabasz_full": 11233.988634654967
+      "silhouette_20k_sample": 0.19334649792719943,
+      "davies_bouldin_full": 1.6883590767050238,
+      "calinski_harabasz_full": 13152.535861626937
     }
   },
   "deposit_type_check": [
     {
-      "inputs": "with DepositType",
-      "silhouette": 0.1896,
-      "davies_bouldin": 1.6583,
-      "stability_ari": 0.96,
+      "inputs": "without DepositType (used)",
+      "silhouette": 0.1969,
+      "davies_bouldin": 1.6684,
+      "stability_ari": 0.9228,
       "agreement_with_final_ari": 1.0,
-      "lowest_segment_cancel_rate": 0.1413,
-      "highest_segment_cancel_rate": 0.9998
+      "lowest_segment_cancel_rate": 0.1591,
+      "highest_segment_cancel_rate": 0.5333
     },
     {
-      "inputs": "without DepositType",
-      "silhouette": 0.1759,
-      "davies_bouldin": 1.7858,
-      "stability_ari": 0.7265,
-      "agreement_with_final_ari": 0.7668,
-      "lowest_segment_cancel_rate": 0.1431,
-      "highest_segment_cancel_rate": 0.6238
+      "inputs": "with DepositType",
+      "silhouette": 0.178,
+      "davies_bouldin": 1.6455,
+      "stability_ari": 0.8975,
+      "agreement_with_final_ari": 0.6905,
+      "lowest_segment_cancel_rate": 0.1162,
+      "highest_segment_cancel_rate": 0.8466
     }
   ]
 }
