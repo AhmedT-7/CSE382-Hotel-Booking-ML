@@ -39,7 +39,7 @@ ALGORITHMS = ["kmeans", "agglomerative", "gmm"]
 
 NUMERIC_FEATURES = ["LeadTime", "StaysInWeekendNights", "StaysInWeekNights", "Adults"]
 FLAG_FEATURES = ["IsRepeatedGuest", "HasKids", "HasPreviousCancellation", "HasPreviousBooking"]
-CATEGORICAL_FEATURES = ["MarketSegment", "DistributionChannel", "CustomerType", "DepositType", "Meal"]
+CATEGORICAL_FEATURES = ["MarketSegment", "DistributionChannel", "CustomerType", "Meal"]
 INPUT_FEATURES = [
     "LeadTime",
     "StaysInWeekendNights",
@@ -71,6 +71,7 @@ EXCLUDED_FEATURES = {
     "ArrivalDateWeekNumber": "calendar position, not booking behaviour",
     "ArrivalDateDayOfMonth": "calendar position, not booking behaviour",
     "ReservedRoomType": "anonymised room codes that cannot be interpreted",
+    "DepositType": "calculated from payments recorded up to arrival or cancellation, not known at booking",
 }
 
 BASELINES = {
@@ -369,10 +370,10 @@ def assign_segments(bookings, bundle=None):
 
 def deposit_type_check(df, algorithm, params):
     rows, reference = [], None
-    variants = [("with DepositType", CATEGORICAL_FEATURES),
-                ("without DepositType", [c for c in CATEGORICAL_FEATURES if c != "DepositType"])]
+    variants = [("without DepositType (used)", CATEGORICAL_FEATURES),
+                ("with DepositType", CATEGORICAL_FEATURES + ["DepositType"])]
     for name, categorical in variants:
-        X = build_preprocessor(categorical).fit_transform(df[INPUT_FEATURES])
+        X = build_preprocessor(categorical).fit_transform(df)
         eval_idx = np.random.default_rng(RANDOM_STATE).choice(len(X), size=EVAL_SAMPLE_SIZE, replace=False)
         labels_eval, labels_full, _, _ = fit_labels(algorithm, params, X, eval_idx)
         described = df if len(labels_full) == len(df) else df.iloc[eval_idx]
