@@ -133,9 +133,9 @@ According to the dataset article, `DepositType` is not a booking-form field: it 
 | Inputs | Validation F1 | Validation recall | Validation ROC-AUC |
 |---|---:|---:|---:|
 | Without DepositType (used) | 0.6933 | 0.6401 | 0.8290 |
-| With DepositType | 0.7104 | 0.6602 | 0.8531 |
+| With DepositType | 0.7190 | 0.6746 | 0.8544 |
 
-The loss is small (F1 0.017), so the safer choice was taken. The article also says guest details such as nationality are often learned only at check-in and that booking attributes can change later, which supports excluding `Country`, `AssignedRoomType` and `BookingChanges`.
+The loss is small (F1 0.026), so the safer choice was taken. The article also says guest details such as nationality are often learned only at check-in and that booking attributes can change later, which supports excluding `Country`, `AssignedRoomType` and `BookingChanges`.
 
 This differs from the shared audit in `reports/preprocessing_leakage_audit.md` in one input: the classifier here also drops `DepositType`. The shared feature list was not changed; the column is removed in `src/classification.py`.
 
