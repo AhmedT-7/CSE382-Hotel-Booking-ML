@@ -185,7 +185,7 @@ def plot_profile_heatmap(df, labels, path):
         "Groups": (df["MarketSegment"] == "Groups").astype(float),
         "Corporate": (df["MarketSegment"] == "Corporate").astype(float),
         "Transient-Party": (df["CustomerType"] == "Transient-Party").astype(float),
-        "Non-refundable": (df["DepositType"] == "Non Refund").astype(float),
+        "Non-refundable (post hoc)": (df["DepositType"] == "Non Refund").astype(float),
         "ADR (post hoc)": df["ADR"],
         "Cancelled (post hoc)": df["IsCanceled"].astype(float),
     })
@@ -196,7 +196,7 @@ def plot_profile_heatmap(df, labels, path):
     limit = max(1.0, float(np.nanmax(np.abs(z.values))))
     ax.imshow(z.values, cmap=DIVERGING, vmin=-limit, vmax=limit, aspect="auto")
     share_columns = {"With kids", "Repeat guest", "Online TA", "Offline TA/TO", "Groups", "Corporate",
-                     "Transient-Party", "Non-refundable", "Cancelled (post hoc)"}
+                     "Transient-Party", "Non-refundable (post hoc)", "Cancelled (post hoc)"}
     for i in range(means.shape[0]):
         for j, column in enumerate(means.columns):
             value = means.iloc[i, j]
@@ -207,7 +207,7 @@ def plot_profile_heatmap(df, labels, path):
     ax.set_xticklabels(means.columns, rotation=30, ha="right")
     ax.set_yticks(range(means.shape[0]))
     ax.set_yticklabels([f"Segment {c} ({s:.0%})" for c, s in zip(means.index, shares)])
-    ax.axvline(len(means.columns) - 2.5, color="white", linewidth=4)
+    ax.axvline(len(means.columns) - 3.5, color="white", linewidth=4)
     ax.grid(False)
     for spine in ax.spines.values():
         spine.set_visible(False)
