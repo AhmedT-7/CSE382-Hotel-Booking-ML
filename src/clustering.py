@@ -120,16 +120,18 @@ def load_data(path=DATA_PATH):
     return clean_data(pd.read_csv(path), remove_zero_guests=True).reset_index(drop=True)
 
 
-def derive_features(df):
-    out = df[NUMERIC_FEATURES + CATEGORICAL_FEATURES].copy()
+def derive_features(df, categorical=None):
+    categorical = categorical or CATEGORICAL_FEATURES
+    out = df[NUMERIC_FEATURES + categorical].copy()
     out["IsRepeatedGuest"] = df["IsRepeatedGuest"].astype(int)
     out["HasKids"] = ((df["Children"].fillna(0) + df["Babies"]) > 0).astype(int)
     out["HasPreviousCancellation"] = (df["PreviousCancellations"] > 0).astype(int)
     out["HasPreviousBooking"] = (df["PreviousBookingsNotCanceled"] > 0).astype(int)
-    return out[NUMERIC_FEATURES + FLAG_FEATURES + CATEGORICAL_FEATURES]
+    return out[NUMERIC_FEATURES + FLAG_FEATURES + categorical]
 
 
-def build_preprocessor():
+def build_preprocessor(categorical=None):
+    categorical = categorical or CATEGORICAL_FEATURES
     numeric = Pipeline([
         ("log", FunctionTransformer(np.log1p, feature_names_out="one-to-one")),
         ("scale", StandardScaler()),
@@ -137,10 +139,10 @@ def build_preprocessor():
     encoder = ColumnTransformer([
         ("numeric", numeric, NUMERIC_FEATURES),
         ("flags", "passthrough", FLAG_FEATURES),
-        ("categories", OneHotEncoder(handle_unknown="ignore", sparse_output=False), CATEGORICAL_FEATURES),
+        ("categories", OneHotEncoder(handle_unknown="ignore", sparse_output=False), categorical),
     ])
     return Pipeline([
-        ("derive", FunctionTransformer(derive_features)),
+        ("derive", FunctionTransformer(derive_features, kw_args={"categorical": categorical})),
         ("encode", encoder),
     ])
 
@@ -365,6 +367,43 @@ def assign_segments(bookings, bundle=None):
     return np.asarray(bundle["label_mapping"])[raw]
 
 
+def deposit_type_check(df, algorithm, params):
+    rows, reference = [], None
+    variants = [("with DepositType", CATEGORICAL_FEATURES),
+                ("without DepositType", [c for c in CATEGORICAL_FEATURES if c != "DepositType"])]
+    for name, categorical in variants:
+        X = build_preprocessor(categorical).fit_transform(df[INPUT_FEATURES])
+        eval_idx = np.random.default_rng(RANDOM_STATE).choice(len(X), size=EVAL_SAMPLE_SIZE, replace=False)
+        labels_eval, labels_full, _, _ = fit_labels(algorithm, params, X, eval_idx)
+        described = df if len(labels_full) == len(df) else df.iloc[eval_idx]
+        cancel = described["IsCanceled"].groupby(labels_full).mean()
+        reference = labels_eval if reference is None else reference
+        rows.append({
+            "inputs": name,
+            "silhouette": round(float(silhouette_score(X[eval_idx], labels_eval)), 4),
+            "davies_bouldin": round(float(davies_bouldin_score(X[eval_idx], labels_eval)), 4),
+            "stability_ari": round(stability(algorithm, params, X, eval_idx, labels_eval), 4),
+            "agreement_with_final_ari": round(float(adjusted_rand_score(reference, labels_eval)), 4),
+            "lowest_segment_cancel_rate": round(float(cancel.min()), 4),
+            "highest_segment_cancel_rate": round(float(cancel.max()), 4),
+        })
+    table = pd.DataFrame(rows)
+    table.to_csv(OUTPUT_DIR / "deposit_type_check.csv", index=False)
+    print("\nDepositType check (cancellation used only to describe segments)")
+    print(table.to_string(index=False))
+    return table
+
+
+def run_deposit_check():
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    if SEGMENTER_PATH.exists():
+        bundle = load_segmenter()
+        algorithm, params = bundle["algorithm"], bundle["params"]
+    else:
+        algorithm, params = "kmeans", {"n_clusters": 8, "init": "k-means++", "n_init": 10}
+    deposit_type_check(load_data(), algorithm, params)
+
+
 def run(algorithms=ALGORITHMS, make_plots=True):
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     ARTIFACT_DIR.mkdir(parents=True, exist_ok=True)
@@ -424,6 +463,7 @@ def run(algorithms=ALGORITHMS, make_plots=True):
         print(f"\nFinal segmentation: {final_algorithm} {final_params}")
         print(f"Full-data metrics: {json.dumps({k: round(v, 4) for k, v in full_metrics.items()})}")
         print(profile.to_string())
+        summary["deposit_type_check"] = deposit_type_check(df, final_algorithm, final_params).to_dict("records")
         if make_plots:
             from clustering_plots import make_all_plots
             make_all_plots(runs, X, eval_idx, df, labels, final_algorithm, OUTPUT_DIR)
@@ -437,7 +477,11 @@ def main():
     parser = argparse.ArgumentParser(description="Booking segmentation: baseline and tuned clustering")
     parser.add_argument("--algorithm", choices=ALGORITHMS + ["all"], default="all")
     parser.add_argument("--no-plots", action="store_true")
+    parser.add_argument("--deposit-check", action="store_true", help="only rerun the DepositType check")
     args = parser.parse_args()
+    if args.deposit_check:
+        run_deposit_check()
+        return
     algorithms = ALGORITHMS if args.algorithm == "all" else [args.algorithm]
     run(algorithms, make_plots=not args.no_plots)
 

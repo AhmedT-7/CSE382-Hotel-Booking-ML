@@ -168,5 +168,25 @@
       "davies_bouldin_full": 1.6599011627557712,
       "calinski_harabasz_full": 11233.988634654967
     }
-  }
+  },
+  "deposit_type_check": [
+    {
+      "inputs": "with DepositType",
+      "silhouette": 0.1896,
+      "davies_bouldin": 1.6583,
+      "stability_ari": 0.96,
+      "agreement_with_final_ari": 1.0,
+      "lowest_segment_cancel_rate": 0.1413,
+      "highest_segment_cancel_rate": 0.9998
+    },
+    {
+      "inputs": "without DepositType",
+      "silhouette": 0.1759,
+      "davies_bouldin": 1.7858,
+      "stability_ari": 0.7265,
+      "agreement_with_final_ari": 0.7668,
+      "lowest_segment_cancel_rate": 0.1431,
+      "highest_segment_cancel_rate": 0.6238
+    }
+  ]
 }
