@@ -47,7 +47,6 @@ try:
         load_splits,
         training_data,
     )
-    from .preprocessing import build_preprocessor
 except ImportError:
     from classification import (
         MODEL_PATH,
@@ -57,7 +56,6 @@ except ImportError:
         load_splits,
         training_data,
     )
-    from preprocessing import build_preprocessor
 
 
 OUTPUT_DIR = PROJECT_DIR / "outputs" / "classification"
@@ -182,23 +180,22 @@ def train_all(splits, preprocessor):
 
 
 def deposit_type_check(model, name, splits):
-    """Validation scores of the selected model with and without DepositType."""
-    X_train, y_train = training_data(name, splits)
-    X_train = X_train.drop(columns="DepositType")
+    """Validation scores of the selected model without and with DepositType."""
+    full, preprocessor = load_splits(keep_deposit_type=True)
+    X_train, y_train = training_data(name, full)
 
-    reduced = Pipeline(steps=[
-        ("preprocessing", build_preprocessor(X_train)),
+    with_deposit = Pipeline(steps=[
+        ("preprocessing", preprocessor),
         ("classifier", clone(model.named_steps["classifier"])),
     ])
-    reduced.fit(X_train, y_train)
+    with_deposit.fit(X_train, y_train)
 
     results = []
     for label, fitted, X_val in [
-        ("with DepositType", model, splits["X_val"]),
-        ("without DepositType", reduced,
-         splits["X_val"].drop(columns="DepositType")),
+        ("without DepositType (used)", model, splits["X_val"]),
+        ("with DepositType", with_deposit, full["X_val"]),
     ]:
-        values = metrics(fitted, X_val, splits["y_val"], "val")
+        values = metrics(fitted, X_val, full["y_val"], "val")
         results.append({"inputs": label, **values})
 
     return pd.DataFrame(results)

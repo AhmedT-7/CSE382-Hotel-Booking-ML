@@ -46,7 +46,7 @@ class ClassificationTests(unittest.TestCase):
     def test_inputs_have_no_target_or_later_information(self):
         for forbidden in ("IsCanceled", "ADR", "ReservationStatus",
                           "ReservationStatusDate", "AssignedRoomType",
-                          "BookingChanges", "Country"):
+                          "BookingChanges", "Country", "DepositType"):
             self.assertNotIn(forbidden, self.splits["X_train"].columns)
 
     def test_prediction_format(self):
@@ -76,7 +76,8 @@ class ClassificationTests(unittest.TestCase):
 
     def test_allowed_values_come_from_training(self):
         choices = allowed_values(self.saved["model"])
-        self.assertIn("DepositType", choices)
+        self.assertIn("MarketSegment", choices)
+        self.assertNotIn("DepositType", choices)
         self.assertNotIn("LeadTime", choices)
 
 

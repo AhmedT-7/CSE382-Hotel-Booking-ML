@@ -25,10 +25,10 @@ from sklearn.svm import SVC
 # Works both as `python src/classification.py` and as `import src.classification`.
 try:
     from .features import make_input_features
-    from .preprocessing import prepare_supervised_data
+    from .preprocessing import build_preprocessor, prepare_supervised_data
 except ImportError:
     from features import make_input_features
-    from preprocessing import prepare_supervised_data
+    from preprocessing import build_preprocessor, prepare_supervised_data
 
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
@@ -53,15 +53,24 @@ EXAMPLE_BOOKING = {
     "PreviousCancellations": 0,
     "PreviousBookingsNotCanceled": 0,
     "ReservedRoomType": "A",
-    "DepositType": "No Deposit",
     "CustomerType": "Transient",
 }
 
 
-def load_splits():
-    """The team's shared split. It cleans the data itself, so pass raw rows."""
+def load_splits(keep_deposit_type=False):
+    """The team's shared split. It cleans the data itself, so pass raw rows.
+
+    DepositType is left out: it is calculated from payments recorded before
+    arrival or cancellation, so it may not be known when the booking is made.
+    """
     df = pd.read_csv(PROJECT_DIR / "data" / "H2.csv")
-    return prepare_supervised_data(df, "classification")
+    splits, preprocessor = prepare_supervised_data(df, "classification")
+    if keep_deposit_type:
+        return splits, preprocessor
+
+    for part in ("X_train", "X_val", "X_test"):
+        splits[part] = splits[part].drop(columns="DepositType")
+    return splits, build_preprocessor(splits["X_train"])
 
 
 def training_data(name, splits):
@@ -166,7 +175,10 @@ def predict_booking(booking, saved=None):
             raise ValueError(f"{column} cannot be negative")
 
     # The team's feature builder for bookings that have no target column.
-    X = make_input_features(pd.DataFrame([booking]), "classification")
+    # It still asks for DepositType, which the model ignores, so fill it in.
+    row = {"DepositType": "No Deposit", **booking}
+    X = make_input_features(pd.DataFrame([row]), "classification")
+    X = X[list(model.feature_names_in_)]  # only the inputs the model uses
 
     probability = None
     if hasattr(model, "predict_proba"):
