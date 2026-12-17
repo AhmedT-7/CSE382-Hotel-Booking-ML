@@ -25,9 +25,11 @@ from sklearn.svm import SVC
 # Works both as `python src/classification.py` and as `import src.classification`.
 try:
     from .features import make_input_features
+    from .cleaning import clean_data
     from .preprocessing import build_preprocessor, prepare_supervised_data
 except ImportError:
     from features import make_input_features
+    from cleaning import clean_data
     from preprocessing import build_preprocessor, prepare_supervised_data
 
 
@@ -65,11 +67,14 @@ def load_splits(keep_deposit_type=False):
     """
     df = pd.read_csv(PROJECT_DIR / "data" / "H2.csv")
     splits, preprocessor = prepare_supervised_data(df, "classification")
-    if keep_deposit_type:
-        return splits, preprocessor
+    deposit = clean_data(df)["DepositType"]
 
+    # The shared feature list may or may not contain DepositType, so handle both.
     for part in ("X_train", "X_val", "X_test"):
-        splits[part] = splits[part].drop(columns="DepositType")
+        X = splits[part].drop(columns="DepositType", errors="ignore")
+        if keep_deposit_type:
+            X = X.assign(DepositType=deposit.loc[X.index])
+        splits[part] = X
     return splits, build_preprocessor(splits["X_train"])
 
 
@@ -175,7 +180,8 @@ def predict_booking(booking, saved=None):
             raise ValueError(f"{column} cannot be negative")
 
     # The team's feature builder for bookings that have no target column.
-    # It still asks for DepositType, which the model ignores, so fill it in.
+    # Older versions of the shared builder ask for DepositType, which the
+    # model ignores. Harmless if the builder no longer asks for it.
     row = {"DepositType": "No Deposit", **booking}
     X = make_input_features(pd.DataFrame([row]), "classification")
     X = X[list(model.feature_names_in_)]  # only the inputs the model uses
