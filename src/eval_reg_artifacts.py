@@ -2,6 +2,7 @@ import argparse
 import time
 import warnings
 from pathlib import Path
+import matplotlib.pyplot as plt
 
 import joblib
 import numpy as np
@@ -39,6 +40,7 @@ def main():
     args = parser.parse_args()
 
     project_dir = Path(__file__).resolve().parent.parent
+    reg_outputs_dir = project_dir / "outputs" / "regression"
     artifacts_dir = project_dir / "artifacts"
 
     df = clean_data(pd.read_csv(project_dir / "data" / "H2.csv"))
@@ -66,8 +68,16 @@ def main():
     print("VALIDATION RESULTS (sorted by RMSE)")
     print("=" * 72)
     print(table.drop(columns="File").to_string(index=False, float_format=lambda v: f"{v:.4f}"))
+    table.to_csv(reg_outputs_dir / "validation_results.csv", index=False)
 
-    table.to_csv(artifacts_dir / "validation_results.csv", index=False)
+    plot_df = table.sort_values("RMSE", ascending=False)
+    plt.figure(figsize=(9, 5))
+    plt.barh(plot_df["Model"], plot_df["RMSE"])
+    plt.xlabel("Validation RMSE (lower is better)")
+    plt.tight_layout()
+    plt.savefig(reg_outputs_dir / "regression_rmse.png", dpi=150)
+    plt.show()
+    plt.close()
     best = table.iloc[0]
     print(f"\nBest on validation: {best['Model']}")
 
