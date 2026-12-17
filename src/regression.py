@@ -3,6 +3,7 @@ import pandas as pd
 import numpy as np
 import warnings
 import joblib
+import time
 
 from sklearn.linear_model import LinearRegression
 from sklearn.tree import DecisionTreeRegressor
@@ -21,13 +22,15 @@ from preprocessing import prepare_supervised_data
 warnings.filterwarnings("ignore", message="X does not have valid feature names")
 
 def evaluate_model(model, X_train, y_train, X_val, y_val, X_test, y_test):
+    start = time.perf_counter()
     model.fit(X_train, y_train)
+    elapsed = time.perf_counter() - start
     y_pred = model.predict(X_val)
     mae = mean_absolute_error(y_val, y_pred)
     rmse = np.sqrt(mean_squared_error(y_val, y_pred))
     r2 = r2_score(y_val, y_pred)
     
-    return {"MAE": mae, "RMSE": rmse, "R2": r2}, model
+    return {"MAE": mae, "RMSE": rmse, "R2": r2, "Elapsed_s": elapsed}, model
 
 
 def main():
@@ -55,7 +58,6 @@ def main():
     y_val = splits["y_val"]
     y_test = splits["y_test"]
     groups_train = splits["groups_train"]
-    print(y_val.std(), y_test.std())
     results = []
     
     models = {
@@ -73,8 +75,9 @@ def main():
         "Random Forest": {
             "model": RandomForestRegressor(random_state=42, n_jobs=-1, min_samples_leaf=5),
             "params": {
-                "n_estimators": [50],
-                "max_depth": [10, 20]
+                "n_estimators": [100, 300],
+                "max_depth": [None, 20],
+                "min_samples_leaf": [1, 5]
             }
         },
         "XGBoost": {
@@ -116,7 +119,7 @@ def main():
             "Model": f"{name} (Baseline)",
             **metrics_base
         })
-        print(f"-> Baseline | MAE: {metrics_base['MAE']:.4f} | RMSE: {metrics_base['RMSE']:.4f} | R2: {metrics_base['R2']:.4f}")
+        print(f"-> Baseline | MAE: {metrics_base['MAE']:.4f} | RMSE: {metrics_base['RMSE']:.4f} | R2: {metrics_base['R2']:.4f} | Elapsed Time: {metrics_base['Elapsed_s']:.4f}")
         
         if config["params"]:
             grid_search = GridSearchCV(
@@ -126,18 +129,21 @@ def main():
                 cv=GroupKFold(n_splits=3),
                 n_jobs=1
             )
+            start = time.perf_counter()
             grid_search.fit(X_train, y_train, groups=groups_train)
+            tuned_elapsed = time.perf_counter() - start
             best_model = grid_search.best_estimator_
             
             metrics_tuned, _ = evaluate_model(
                 best_model, X_train, y_train, X_val, y_val, X_test, y_test
             )
+            metrics_tuned['Elapsed_s'] = tuned_elapsed
             results.append({
                 "Model": f"{name} (Tuned)",
                 **metrics_tuned
             })
             print(f"-> Tuned Best Params: {grid_search.best_params_}")
-            print(f"-> Tuned    | MAE: {metrics_tuned['MAE']:.4f} | RMSE: {metrics_tuned['RMSE']:.4f} | R2: {metrics_tuned['R2']:.4f}")
+            print(f"-> Tuned    | MAE: {metrics_tuned['MAE']:.4f} | RMSE: {metrics_tuned['RMSE']:.4f} | R2: {metrics_tuned['R2']:.4f} | Elapsed Time: {tuned_elapsed:.4f}")
             
             filename = f"reg_{name.lower().replace(' ', '_')}_tuned.pkl"
             joblib.dump(best_model, artifacts_dir / filename)
