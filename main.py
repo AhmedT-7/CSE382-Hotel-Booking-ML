@@ -10,6 +10,7 @@ from sklearn.metrics import (accuracy_score, confusion_matrix, f1_score, mean_ab
                              mean_squared_error, precision_score, recall_score, r2_score, roc_auc_score)
 
 from src.member6_milestone2 import main as train
+from src import classification
 from src.features import make_input_features
 from src.preprocessing import prepare_supervised_data
 
@@ -55,42 +56,75 @@ def evaluate():
     print(result)
 
 
+def predict(booking_path):
+    reg_path = ROOT / "artifacts/reg_xgboost_tuned.pkl"
+    if not reg_path.exists():
+        raise SystemExit("Missing tuned XGBoost pipeline. Run python src/regression.py")
+    saved = classification.load_model()
+    if saved["name"] != "Random Forest (tuned)" or "DepositType" in saved["model"].feature_names_in_:
+        raise SystemExit("Regenerate the current Random Forest with python src/tune_classification.py")
+    booking = json.loads(booking_path.read_text(encoding="utf-8-sig"))
+    if not isinstance(booking, dict):
+        raise ValueError("Expected a JSON object containing one booking.")
+    result = classification.predict_booking(booking, saved)
+    features = make_input_features(pd.DataFrame([booking]), "regression")
+    adr = joblib.load(reg_path).predict(features)[0]
+    print(f"{result['model']}: canceled={int(result['canceled'])}, probability={result['probability']:.3f}")
+    print(f"XGBoost (tuned): predicted ADR={adr:.2f}")
+
+
+def compare():
+    tables = [
+        ("Regression | validation | selected: tuned XGBoost", "artifacts/validation_results.csv",
+         ["Model", "MAE", "RMSE", "R2"]),
+        ("Classification | selected: tuned Random Forest", "outputs/classification/model_comparison.csv",
+         ["model", "version", "cv_f1", "val_f1", "test_f1", "test_roc_auc"]),
+        ("Clustering", "outputs/clustering/baseline_vs_tuned.csv",
+         ["algorithm", "configuration", "n_clusters", "silhouette", "davies_bouldin", "stability_ari"]),
+        ("PCA / LDA | validation", "outputs/member6_milestone2/validation.csv",
+         ["task", "method", "original_dimensions", "retained_dimensions", "f1", "roc_auc", "mae", "rmse", "r2"]),
+    ]
+    for title, path, columns in tables:
+        print(f"\n{title}")
+        table = pd.read_csv(ROOT / path)
+        print(table[columns].round(4).to_string(index=False, na_rep=""))
+    if (OUT / "test.json").exists():
+        print("\nPCA / LDA experiment | selected variants on test data")
+        print((OUT / "test.json").read_text(encoding="utf-8"))
+
+
 def main():
     parser = argparse.ArgumentParser(description="City Hotel booking experiments")
     commands = parser.add_subparsers(dest="action", required=True)
     for name, help_text in [
         ("train", "Train and save five Member 6 pipelines"),
         ("evaluate", "Score the two validation-selected representations on the test split"),
-        ("compare", "View Member 6 validation and final test results"),
+        ("compare", "Compare regression, classification, clustering and PCA/LDA"),
         ("analyze", "View the team's dataset analysis"),
         ("clustering", "View baseline and optimized clustering results"),
-        ("tuning", "Inspect the team's classification tuning report"),
+        ("tuning", "Inspect classification and regression tuning"),
     ]:
         commands.add_parser(name, help=help_text)
-    predict = commands.add_parser("predict", help="Use the selected Member 6 pipelines")
-    predict.add_argument("booking", type=Path, help="Booking JSON file")
+    predict_parser = commands.add_parser("predict", help="Predict cancellation with Random Forest and ADR with XGBoost")
+    predict_parser.add_argument("booking", type=Path, help="Booking JSON file")
     args = parser.parse_args()
     if args.action == "train":
         train()
     elif args.action == "evaluate":
         evaluate()
     elif args.action == "predict":
-        booking = json.loads(args.booking.read_text(encoding="utf-8-sig"))
-        for task, method in winners().items():
-            pipe = load(task, method)
-            X = make_input_features(pd.DataFrame([booking]), task)
-            if task == "classification":
-                print(f"Logistic regression ({method}): canceled={pipe.predict(X)[0]}, probability={pipe.predict_proba(X)[0, 1]:.3f}")
-            else:
-                print(f"Ridge ({method}): predicted ADR={pipe.predict(X)[0]:.2f}")
+        try:
+            predict(args.booking)
+        except (FileNotFoundError, ValueError) as error:
+            parser.error(str(error))
     elif args.action == "compare":
-        print(pd.read_csv(OUT / "validation.csv").round(4).to_string(index=False, na_rep=""))
-        if (OUT / "test.json").exists():
-            print((OUT / "test.json").read_text(encoding="utf-8"))
+        compare()
+    elif args.action == "tuning":
+        for report in ("classification_tuning.md", "hotel_booking_regression_report.md"):
+            print((ROOT / "reports" / report).read_text(encoding="utf-8"))
     else:
         pages = {"analyze": "reports/milestone2_data_validation.md",
-                 "clustering": "outputs/clustering/baseline_vs_tuned.csv",
-                 "tuning": "reports/classification_tuning.md"}
+                 "clustering": "outputs/clustering/baseline_vs_tuned.csv"}
         print((ROOT / pages[args.action]).read_text(encoding="utf-8"))
 
 
