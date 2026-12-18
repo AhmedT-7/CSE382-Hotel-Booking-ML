@@ -33,4 +33,4 @@ On 11,356 held-out bookings, LDA plus logistic regression achieved F1 0.6053, ac
 
 ## Reproduction and live demonstration
 
-From the root, use the commands in the README. Training writes five joblib files locally. The predict command loads the two selected pipelines and uses the team's feature builder on a booking without either target. The validation CSV records fit time, input and retained widths, metrics and variance. The test JSON records the final evaluation.
+From the root, use the commands in the README. Training writes five joblib files locally. The predict command loads the team's tuned Random Forest and XGBoost pipelines and uses the team's feature builder on a booking without either target. The validation CSV records fit time, input and retained widths, metrics and variance. The test JSON records the final evaluation.
