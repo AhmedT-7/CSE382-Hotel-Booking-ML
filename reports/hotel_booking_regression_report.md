@@ -2,17 +2,17 @@
 
 ## Objective
 
-Predict the average daily rate (ADR) of a hotel booking from its booking attributes, using the H2 hotel booking dataset. Five model families are compared: linear regression, decision tree, random forest, XGBoost and LightGBM. Each is trained as a baseline with default hyperparameters and as a tuned version selected by grid search.
+Predict the average daily rate (ADR) of a hotel booking from its booking attributes, using the H2 hotel booking dataset. Five model families are compared: linear regression, decision tree, random forest, XGBoost and LightGBM. Linear regression provides an untuned reference. Four other families have baseline and tuned versions.
 
 ## Prediction Point
 
-The model is assumed to predict ADR at the moment a booking is created. Only information that exists at that moment is used as input.
+The model is assumed to predict ADR at the moment a booking is created. This requires confirmation-time inputs. The availability of Country and DepositType is uncertain.
 
 ## Data and Split
 
 The dataset is cleaned by the shared cleaning step and split 70/15/15 into train, validation and test using the team split. Rows are grouped by a hash of their contents, so identical bookings always fall in the same partition and a duplicate of a training row can never appear in validation or test.
 
-One booking has an ADR of 5400, while the next highest is about 370. It is almost certainly a data entry error, and a single row of that size dominates RMSE and R2. It is dropped from every partition after the split (ADR below 1000 is kept), so the team split is left unchanged.
+One booking has an ADR of 5400, while the next highest is about 370. Its cause is unknown, and a single row of that size dominates RMSE and R2. It is dropped from every partition after the split (ADR below 1000 is kept), so the team split is left unchanged.
 
 ## Features
 
@@ -38,7 +38,7 @@ Baselines use library defaults with `random_state=42`, except the random forest,
 | Linear Regression | none | not tuned |
 | Decision Tree | max_depth | 5, 10, 20, None |
 | | min_samples_split | 2, 10, 20 |
-| Random Forest | [fill in from regression.py] | [fill in from regression.py] |
+| Random Forest | n_estimators, max_depth, min_samples_leaf | [100, 300], [None, 20], [1, 5] |
 | XGBoost | n_estimators | 300, 600 |
 | | learning_rate | 0.05, 0.1 |
 | | max_depth | 6, 10 |
@@ -47,6 +47,13 @@ Baselines use library defaults with `random_state=42`, except the random forest,
 | | num_leaves | 31, 63 |
 
 Tuning uses GridSearchCV with 3-fold GroupKFold on the training rows, grouped by the same row hashes as the main split, and scores each combination by negative RMSE.
+
+## Winning settings from the locally fitted pipelines
+
+- Decision tree — max_depth=20, min_samples_split=20
+- Random Forest — n_estimators=300, max_depth=None, min_samples_leaf=1
+- XGBoost — n_estimators=600, learning_rate=0.1, max_depth=10
+- LightGBM — n_estimators=600, learning_rate=0.1, num_leaves=63
 
 ## Validation Results
 
@@ -126,9 +133,9 @@ Direct leakage would be any column that contains or is computed from ADR. Indire
 
 ### Why the kept features are valid at the prediction point
 
-Arrival date fields, stay length, guest counts, meal plan, market segment, distribution channel, deposit type, customer type, room type reserved, country and lead time are all chosen by the guest or recorded by the property when the booking is created. PreviousCancellations, PreviousBookingsNotCanceled and IsRepeatedGuest describe the guest's history before this booking. TotalNights and TotalGuests are sums of kept columns, so they add no information that is not already available.
+Arrival date fields, stay length, guest counts, meal plan, market segment, distribution channel, customer type, room type reserved and lead time are assumed to be chosen by the guest or recorded by the property when the booking is created. PreviousCancellations, PreviousBookingsNotCanceled and IsRepeatedGuest describe the guest's history before this booking. TotalNights and TotalGuests are sums of kept columns, so they add no information that is not already available.
 
-DepositType was tested explicitly. A cancellation does not change the rate that was charged, so the usual risk of it being updated after the fact does not apply to ADR. Removing it lowered validation R2 for every model by under 0.01 with an unchanged model ranking, and it is kept as a rate-plan attribute fixed at booking time.
+DepositType can reflect payments made after confirmation. The regression experiment retained it. The team reports that excluding it changed validation R² by less than 0.01. That does not prove booking-time availability. Verify timestamps or retrain without this field before deployment.
 
 ArrivalDateYear is available at booking time but only spans 2015 to 2017, so tree models cannot extrapolate beyond those years. It helps within the observed period and would not generalise to a future year.
 
@@ -145,7 +152,7 @@ All tuning and model comparison use the validation set and the training folds. T
 `single_prediction_reg.py` exposes `predict_adr(features, model_name)`, which takes one booking as a dictionary of the 20 raw input features, rebuilds TotalNights and TotalGuests, and returns the predicted ADR from a saved pipeline (tuned XGBoost by default). Omitted features fall back to defaults and unknown feature names raise an error. It can be imported by other modules or run from the command line.
 
 ```python
-from predict_reg import predict_adr
+from src.single_prediction_reg import predict_adr
 
 predict_adr({"LeadTime": 45, "ArrivalDateMonth": "August", "ArrivalDateWeekNumber": 33})
 ```
