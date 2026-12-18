@@ -75,7 +75,7 @@ def predict(booking_path):
 
 def compare():
     tables = [
-        ("Regression | validation | selected: tuned XGBoost", "artifacts/validation_results.csv",
+        ("Regression | validation | selected: tuned XGBoost", "outputs/regression/validation_results.csv",
          ["Model", "MAE", "RMSE", "R2"]),
         ("Classification | selected: tuned Random Forest", "outputs/classification/model_comparison.csv",
          ["model", "version", "cv_f1", "val_f1", "test_f1", "test_roc_auc"]),
