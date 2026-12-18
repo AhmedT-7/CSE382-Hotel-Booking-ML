@@ -85,15 +85,7 @@ Permutation importance on the validation set: each input is shuffled in turn and
 
 ## Comparison with the PCA and LDA experiments
 
-Member 6 compared Logistic Regression on original, PCA and LDA features on the same split (`reports/member6_milestone2.md`). Those experiments still include `DepositType`, so they have one input more than the models here.
-
-| Classifier | Uses DepositType | Test F1 | Test ROC-AUC |
-|---|---|---:|---:|
-| Logistic Regression + LDA (Member 6) | yes | 0.6053 | 0.7899 |
-| Logistic Regression baseline | no | 0.5781 | 0.7651 |
-| Random Forest, tuned (selected here) | no | 0.6552 | 0.8125 |
-
-The tuned Random Forest scores higher even with one input fewer, so it is the stronger candidate for deployment.
+With the current 55-column representation, logistic regression scored validation F1 0.6264 on original features, 0.6180 with PCA and 0.6101 with LDA. The best representation in this fixed-model comparison achieved test F1 0.5782. See member6_milestone2.md for the refreshed run. The tuned Random Forest remained the deployed classifier.
 
 ## Real-time prediction
 
