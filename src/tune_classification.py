@@ -17,6 +17,7 @@ import pandas as pd
 from sklearn.base import clone
 from sklearn.calibration import CalibratedClassifierCV
 from sklearn.ensemble import RandomForestClassifier
+from sklearn.inspection import permutation_importance
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
     accuracy_score,
@@ -36,15 +37,25 @@ from sklearn.model_selection import (
 from sklearn.pipeline import Pipeline
 from sklearn.svm import SVC
 
-from classification import (
-    MODEL_PATH,
-    PROJECT_DIR,
-    baseline_models,
-    get_scores,
-    load_splits,
-    training_data,
-)
-from preprocessing import build_preprocessor
+# Works both as `python src/tune_classification.py` and as a package import.
+try:
+    from .classification import (
+        MODEL_PATH,
+        PROJECT_DIR,
+        baseline_models,
+        get_scores,
+        load_splits,
+        training_data,
+    )
+except ImportError:
+    from classification import (
+        MODEL_PATH,
+        PROJECT_DIR,
+        baseline_models,
+        get_scores,
+        load_splits,
+        training_data,
+    )
 
 
 OUTPUT_DIR = PROJECT_DIR / "outputs" / "classification"
@@ -169,23 +180,22 @@ def train_all(splits, preprocessor):
 
 
 def deposit_type_check(model, name, splits):
-    """Validation scores of the selected model with and without DepositType."""
-    X_train, y_train = training_data(name, splits)
-    X_train = X_train.drop(columns="DepositType")
+    """Validation scores of the selected model without and with DepositType."""
+    full, preprocessor = load_splits(keep_deposit_type=True)
+    X_train, y_train = training_data(name, full)
 
-    reduced = Pipeline(steps=[
-        ("preprocessing", build_preprocessor(X_train)),
+    with_deposit = Pipeline(steps=[
+        ("preprocessing", preprocessor),
         ("classifier", clone(model.named_steps["classifier"])),
     ])
-    reduced.fit(X_train, y_train)
+    with_deposit.fit(X_train, y_train)
 
     results = []
     for label, fitted, X_val in [
-        ("with DepositType", model, splits["X_val"]),
-        ("without DepositType", reduced,
-         splits["X_val"].drop(columns="DepositType")),
+        ("without DepositType (used)", model, splits["X_val"]),
+        ("with DepositType", with_deposit, full["X_val"]),
     ]:
-        values = metrics(fitted, X_val, splits["y_val"], "val")
+        values = metrics(fitted, X_val, full["y_val"], "val")
         results.append({"inputs": label, **values})
 
     return pd.DataFrame(results)
@@ -230,6 +240,30 @@ def save_figures(table, models, splits):
     plt.close(fig)
 
 
+def save_feature_importance(model, splits):
+    """How much validation F1 drops when one input is shuffled."""
+    result = permutation_importance(
+        model, splits["X_val"], splits["y_val"],
+        scoring="f1", n_repeats=3, random_state=42,
+    )
+    table = pd.DataFrame({
+        "feature": splits["X_val"].columns,
+        "f1_drop": result.importances_mean,
+        "f1_drop_std": result.importances_std,
+    }).sort_values("f1_drop", ascending=False)
+    table.to_csv(OUTPUT_DIR / "feature_importance.csv", index=False)
+
+    top = table.head(10).iloc[::-1]
+    fig, ax = plt.subplots(figsize=(8, 5))
+    ax.barh(top["feature"], top["f1_drop"], xerr=top["f1_drop_std"])
+    ax.set_xlabel("Drop in validation F1 when the input is shuffled")
+    ax.set_title("Most important inputs (selected model)")
+    fig.tight_layout()
+    fig.savefig(OUTPUT_DIR / "feature_importance.png", dpi=150)
+    plt.close(fig)
+    return table
+
+
 def main():
     splits, preprocessor = load_splits()
     rows, models = train_all(splits, preprocessor)
@@ -250,6 +284,7 @@ def main():
     check.to_csv(OUTPUT_DIR / "deposit_type_check.csv", index=False)
 
     save_figures(table, models, splits)
+    importance = save_feature_importance(models[best], splits)
 
     MODEL_PATH.parent.mkdir(exist_ok=True)
     joblib.dump(
@@ -273,6 +308,9 @@ def main():
     print("\n===== DepositType check (validation) =====")
     print(check[["inputs", "val_f1", "val_recall", "val_roc_auc"]]
           .round(4).to_string(index=False))
+
+    print("\n===== most important inputs (validation F1 drop) =====")
+    print(importance.head(8).round(4).to_string(index=False))
 
     print(f"\nSelected by validation F1: {best_name} ({best_version})")
     print("Saved model:", MODEL_PATH)

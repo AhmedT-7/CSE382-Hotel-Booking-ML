@@ -1,0 +1,22 @@
+{
+  "LeadTime":6,
+  "ArrivalDateYear":2015,
+  "ArrivalDateMonth":"July",
+  "ArrivalDateWeekNumber":27,
+  "ArrivalDateDayOfMonth":1,
+  "StaysInWeekendNights":0,
+  "StaysInWeekNights":2,
+  "Adults":1,
+  "Children":0,
+  "Babies":0,
+  "Meal":"HB       ",
+  "MarketSegment":"Offline TA\/TO",
+  "DistributionChannel":"TA\/TO",
+  "IsRepeatedGuest":0,
+  "PreviousCancellations":0,
+  "PreviousBookingsNotCanceled":0,
+  "ReservedRoomType":"A               ",
+  "DepositType":"No Deposit     ",
+  "CustomerType":"Transient",
+  "Country":"PRT"
+}

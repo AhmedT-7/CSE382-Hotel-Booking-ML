@@ -1,0 +1,7 @@
+algorithm,configuration,params,n_clusters,silhouette,davies_bouldin,calinski_harabasz,min_share,max_share,stability_ari,fit_time_sec
+kmeans,baseline,"{""n_clusters"": 4}",4,0.1917,1.6985,949.5,0.1433,0.3984,0.8189,0.15
+kmeans,tuned,"{""n_clusters"": 6, ""init"": ""k-means++"", ""n_init"": 10}",6,0.1969,1.6684,836.4,0.0795,0.2851,0.9228,1.109
+agglomerative,baseline,"{""n_clusters"": 4}",4,0.1694,1.7774,830.0,0.0892,0.3626,0.7251,0.862
+agglomerative,tuned,"{""n_clusters"": 3, ""linkage"": ""average"", ""metric"": ""cosine""}",3,0.1802,1.7377,655.8,0.0502,0.7394,0.7276,0.679
+gmm,baseline,"{""n_components"": 4}",4,0.1517,2.9214,425.3,0.0246,0.4989,0.7452,1.55
+gmm,tuned,"{""n_components"": 5, ""covariance_type"": ""spherical""}",5,0.1824,1.6803,883.5,0.1423,0.2978,0.9355,0.454

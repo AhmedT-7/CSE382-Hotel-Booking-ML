@@ -22,9 +22,15 @@ from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.svm import SVC
 
-from cleaning import clean_data
-from features import make_features
-from preprocessing import prepare_supervised_data
+# Works both as `python src/classification.py` and as `import src.classification`.
+try:
+    from .features import make_input_features
+    from .cleaning import clean_data
+    from .preprocessing import build_preprocessor, prepare_supervised_data
+except ImportError:
+    from features import make_input_features
+    from cleaning import clean_data
+    from preprocessing import build_preprocessor, prepare_supervised_data
 
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
@@ -49,14 +55,27 @@ EXAMPLE_BOOKING = {
     "PreviousCancellations": 0,
     "PreviousBookingsNotCanceled": 0,
     "ReservedRoomType": "A",
-    "DepositType": "No Deposit",
     "CustomerType": "Transient",
 }
 
 
-def load_splits():
+def load_splits(keep_deposit_type=False):
+    """The team's shared split. It cleans the data itself, so pass raw rows.
+
+    DepositType is left out: it is calculated from payments recorded before
+    arrival or cancellation, so it may not be known when the booking is made.
+    """
     df = pd.read_csv(PROJECT_DIR / "data" / "H2.csv")
-    return prepare_supervised_data(clean_data(df), "classification")
+    splits, preprocessor = prepare_supervised_data(df, "classification")
+    deposit = clean_data(df)["DepositType"]
+
+    # The shared feature list may or may not contain DepositType, so handle both.
+    for part in ("X_train", "X_val", "X_test"):
+        X = splits[part].drop(columns="DepositType", errors="ignore")
+        if keep_deposit_type:
+            X = X.assign(DepositType=deposit.loc[X.index])
+        splits[part] = X
+    return splits, build_preprocessor(splits["X_train"])
 
 
 def training_data(name, splits):
@@ -139,10 +158,17 @@ def allowed_values(model):
 def predict_booking(booking, saved=None):
     """Predict one booking. `booking` has the same keys as EXAMPLE_BOOKING.
 
-    A GUI can call load_model() once and pass the result as `saved`.
+    Extra keys (for example Country) are ignored, and text padded with spaces
+    is accepted, so a raw row from H2.csv works. A GUI can call load_model()
+    once and pass the result as `saved`.
     """
     saved = saved or load_model()
     model = saved["model"]
+
+    booking = {
+        key: value.strip() if isinstance(value, str) else value
+        for key, value in booking.items()
+    }
 
     # An unknown category would be silently ignored, so reject it here.
     for column, values in allowed_values(model).items():
@@ -153,9 +179,12 @@ def predict_booking(booking, saved=None):
         if isinstance(value, (int, float)) and value < 0:
             raise ValueError(f"{column} cannot be negative")
 
-    row = pd.DataFrame([booking])
-    row["IsCanceled"] = 0  # placeholder, not used as an input
-    X, _ = make_features(row, "classification")
+    # The team's feature builder for bookings that have no target column.
+    # Older versions of the shared builder ask for DepositType, which the
+    # model ignores. Harmless if the builder no longer asks for it.
+    row = {"DepositType": "No Deposit", **booking}
+    X = make_input_features(pd.DataFrame([row]), "classification")
+    X = X[list(model.feature_names_in_)]  # only the inputs the model uses
 
     probability = None
     if hasattr(model, "predict_proba"):

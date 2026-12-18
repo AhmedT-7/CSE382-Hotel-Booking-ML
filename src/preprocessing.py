@@ -10,8 +10,12 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 from sklearn.impute import SimpleImputer
 
-from cleaning import clean_data
-from features import make_features
+try:
+    from .cleaning import clean_data
+    from .features import make_features, make_input_features
+except ImportError:
+    from cleaning import clean_data
+    from features import make_features, make_input_features
 
 
 RANDOM_STATE = 42
@@ -52,11 +56,14 @@ def split_data(X, y, groups):
         "X_test": X.iloc[test_idx].copy(),
         "y_train": y.iloc[train_idx].copy(),
         "y_val": y.iloc[val_idx].copy(),
-        "y_test": y.iloc[test_idx].copy()
+        "y_test": y.iloc[test_idx].copy(),
+        "groups_train": groups.iloc[train_idx].copy(),
+        "groups_val": groups.iloc[val_idx].copy(),
+        "groups_test": groups.iloc[test_idx].copy()
     }
 
 
-def build_preprocessor(X):
+def build_preprocessor(X, dense=False):
     numerical_columns = X.select_dtypes(
         include=np.number
     ).columns.tolist()
@@ -81,7 +88,7 @@ def build_preprocessor(X):
         ),
         (
             "encoder",
-            OneHotEncoder(handle_unknown="ignore")
+            OneHotEncoder(handle_unknown="ignore", sparse_output=not dense)
         )
     ])
 
@@ -95,20 +102,26 @@ def build_preprocessor(X):
     return preprocessor
 
 
-def prepare_supervised_data(df, task):
+def prepare_supervised_data(df, task, group_by="full_record"):
     if task not in ["regression", "classification"]:
         raise ValueError("Use regression or classification")
 
+    df = clean_data(df)
     X, y = make_features(df, task)
 
     valid = y.notna()
     X = X.loc[valid].copy()
     y = y.loc[valid].copy()
 
-    groups = pd.util.hash_pandas_object(
-        df.loc[valid].reset_index(drop=True),
-        index=False
-    )
+    # Default preserves the Milestone 1 split. Predictor grouping is stricter,
+    # but changes the holdout: use only if the team has not finalized its split.
+    if group_by == "full_record":
+        group_source = df.loc[valid].reset_index(drop=True)
+    elif group_by == "predictors":
+        group_source = X.reset_index(drop=True)
+    else:
+        raise ValueError("Unknown grouping strategy")
+    groups = pd.util.hash_pandas_object(group_source, index=False)
 
     groups.index = X.index
 
@@ -117,6 +130,24 @@ def prepare_supervised_data(df, task):
     preprocessor = build_preprocessor(splits["X_train"])
 
     return splits, preprocessor
+
+
+def build_model_pipeline(X_train, model, reduction=None):
+    """Pass this entire pipeline to cross-validation/parameter search.
+
+    PCA and LDA require dense input; use only when needed.
+    """
+    steps = [("preprocessor", build_preprocessor(X_train, dense=reduction is not None))]
+    if reduction is not None:
+        steps.append(("reduction", reduction))
+    steps.append(("model", model))
+    return Pipeline(steps)
+
+
+def predict_booking(fitted_pipeline, booking, task):
+    """Predict from a dictionary without ADR/IsCanceled or other target fields."""
+    X = make_input_features(pd.DataFrame([booking]), task)
+    return fitted_pipeline.predict(X)[0]
 
 
 def main():
@@ -147,18 +178,16 @@ def main():
             splits["X_val"]
         )
 
-        X_test = preprocessor.transform(
-            splits["X_test"]
-        )
+
 
         print("Training shape:", X_train.shape)
         print("Validation shape:", X_val.shape)
-        print("Testing shape:", X_test.shape)
+        print("Held-out rows:", len(splits["X_test"]))
 
         if task == "classification":
             print("\nCancellation rates:")
 
-            for name in ["train", "val", "test"]:
+            for name in ["train", "val"]:
                 rate = splits["y_" + name].mean() * 100
                 print(name, ":", round(rate, 2), "%")
 

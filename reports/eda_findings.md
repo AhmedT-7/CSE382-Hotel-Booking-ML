@@ -44,4 +44,7 @@ Outliers were retained pending further investigation.
 - Column names stripped of surrounding whitespace.
 - Optional exclusion of zero-guest bookings supported.
 - Missing values, duplicates and outliers retained by default.
-- Model-specific preprocessing decisions deferred to Member 2.
+- Model-specific preprocessing decisions are documented in preprocessing_leakage_audit.md.
+
+## Milestone 2 addendum
+Verified against the supplied H2.csv: ADR ranges from 0 to 5400 and has skewness 23.16; LeadTime ranges from 0 to 629 days with skewness 1.39. 331 bookings have zero total nights. The ADR plot is zoomed to 0–300, so extreme values are not shown in that figure. The preprocessing update implements constant Children imputation, training-only numeric and categorical transformations, supervised feature engineering and group-aware split helpers. No final test performance was inspected when preparing this update.
