@@ -48,7 +48,7 @@ def main():
         splits[f"X_{part}"] = splits[f"X_{part}"][keep]
         splits[f"y_{part}"] = splits[f"y_{part}"][keep]
         if part == "train":
-            splits["groups_train"] = np.asarray(splits["groups_train"])[keep.to_numpy()]
+            splits["groups_train"] = splits["groups_train"][keep]
 
     X_train = splits["X_train"]
     X_val = splits["X_val"]
@@ -147,9 +147,6 @@ def main():
             
             filename = f"reg_{name.lower().replace(' ', '_')}_tuned.pkl"
             joblib.dump(best_model, artifacts_dir / filename)
-        else:
-            filename = f"reg_{name.lower().replace(' ', '_')}_baseline.pkl"
-            joblib.dump(fitted_base, artifacts_dir / filename)
 
     results_df = pd.DataFrame(results)
     print("\n========================================================")
